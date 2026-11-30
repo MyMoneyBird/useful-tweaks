@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Useful Tweaks
 // @namespace    kolesa-useful-tweaks
-// @version      1.7.3
+// @version      1.7.4
 // @updateURL    https://mymoneybird.github.io/useful-tweaks/useful-tweaks.meta.js
 // @downloadURL  https://mymoneybird.github.io/useful-tweaks/useful-tweaks.user.js
 // @description  Доработки Jira, Confluence, A/B-платформы и Firebase Crashlytics: пулл-реквесты в панели "GitHub Development", дашборд на всю ширину, кнопка «+ чеклист», столбец «Ключ» в списке экспериментов, кнопки «Создать тикет» и «Спросить ИИ» в Crashlytics. Каждая включается отдельно: шестерёнка (Administration) в Jira → Useful Tweaks
@@ -24,7 +24,7 @@
   // ---------- журнал ----------
   // ошибки и важные действия за 7 дней; у каждого сайта (Jira, Confluence, A/B) свой журнал в его localStorage
 
-  var SCRIPT_VERSION = '1.7.3';
+  var SCRIPT_VERSION = '1.7.4';
   var LOG_KEY = 'usefulTweaks.log';
   var LOG_TTL = 7 * 24 * 3600 * 1000;
   var LOG_MAX = 500;
@@ -793,6 +793,12 @@
     'box-shadow: 0 4px 12px rgba(9,30,66,.2); }',
     '.jt-update-text { flex: 1 1 auto; min-width: 0; }',
     '.jt-update .jt-update-btn, .jt-update .jt-update-later { flex: none; }',
+    // кнопки обновления — синие, не зависят от темы Jira
+    '.jt-update a.jt-update-btn, .jt-update a.jt-update-btn:visited { background: #0052cc !important; border-color: #0052cc !important; color: #fff !important; text-decoration: none !important; }',
+    '.jt-update a.jt-update-btn:hover, .jt-update a.jt-update-btn:focus { background: #0065ff !important; border-color: #0065ff !important; color: #fff !important; }',
+    '#jt-page button.jt-check-update { background: #deebff !important; border-color: #b3d4ff !important; color: #0747a6 !important; }',
+    '#jt-page button.jt-check-update:hover { background: #b3d4ff !important; }',
+    '#jt-page button.jt-check-update[disabled] { opacity: .7; cursor: progress; }',
     '.jt-feature { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 12px; padding: 16px; background: #fff; border: 1px solid #dfe1e6; border-radius: 3px; cursor: pointer; }',
     '.jt-feature input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; cursor: pointer; }',
     '.jt-feature-title { display: block; font-size: 16px; font-weight: 600; margin-bottom: 4px; }',
@@ -2351,7 +2357,7 @@
     var status = el('span', 'jt-update-status');
     status.setAttribute('role', 'status');
     tools.appendChild(status);
-    var checkBtn = el('button', 'aui-button', 'Проверить обновления');
+    var checkBtn = el('button', 'aui-button jt-check-update', 'Проверить обновления');
     checkBtn.type = 'button';
     tools.appendChild(checkBtn);
     var close = el('button', 'aui-button', 'Закрыть');
