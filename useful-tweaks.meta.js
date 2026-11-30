@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Useful Tweaks
 // @namespace    kolesa-useful-tweaks
-// @version      1.7.0
+// @version      1.7.1
 // @updateURL    https://mymoneybird.github.io/useful-tweaks/useful-tweaks.meta.js
 // @downloadURL  https://mymoneybird.github.io/useful-tweaks/useful-tweaks.user.js
 // @description  Доработки Jira, Confluence, A/B-платформы и Firebase Crashlytics: пулл-реквесты в панели "GitHub Development", дашборд на всю ширину, кнопка «+ чеклист», столбец «Ключ» в списке экспериментов, кнопки «Создать тикет» и «Спросить ИИ» в Crashlytics. Каждая включается отдельно: шестерёнка (Administration) в Jira → Useful Tweaks
