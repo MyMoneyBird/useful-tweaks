@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Useful Tweaks
 // @namespace    kolesa-useful-tweaks
-// @version      1.7.2
+// @version      1.7.3
 // @updateURL    https://mymoneybird.github.io/useful-tweaks/useful-tweaks.meta.js
 // @downloadURL  https://mymoneybird.github.io/useful-tweaks/useful-tweaks.user.js
 // @description  Доработки Jira, Confluence, A/B-платформы и Firebase Crashlytics: пулл-реквесты в панели "GitHub Development", дашборд на всю ширину, кнопка «+ чеклист», столбец «Ключ» в списке экспериментов, кнопки «Создать тикет» и «Спросить ИИ» в Crashlytics. Каждая включается отдельно: шестерёнка (Administration) в Jira → Useful Tweaks
@@ -24,7 +24,7 @@
   // ---------- журнал ----------
   // ошибки и важные действия за 7 дней; у каждого сайта (Jira, Confluence, A/B) свой журнал в его localStorage
 
-  var SCRIPT_VERSION = '1.7.2';
+  var SCRIPT_VERSION = '1.7.3';
   var LOG_KEY = 'usefulTweaks.log';
   var LOG_TTL = 7 * 24 * 3600 * 1000;
   var LOG_MAX = 500;
@@ -781,6 +781,9 @@
     'box-shadow: 0 1px 0 #dfe1e6; }',
     '.jt-page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; }',
     '.jt-page-head h1 { margin: 0; font-size: 24px; font-weight: 500; }',
+    '.jt-page-version { margin-left: 10px; color: #6b778c; font-size: 14px; font-weight: 400; vertical-align: middle; }',
+    '.jt-page-tools { display: flex; align-items: center; gap: 8px; }',
+    '.jt-update-status { color: #6b778c; font-size: 13px; }',
     '.jt-page-lead { margin: 0 0 20px; color: #6b778c; }',
     '.jt-page-top .jt-page-lead { margin: 0; }',
     '.jt-update { box-sizing: border-box; display: flex; align-items: center; gap: 12px; margin: 10px 0 0; padding: 8px 12px; ' +
@@ -2341,23 +2344,46 @@
 
     var inner = el('div', 'jt-page-inner');
     var head = el('div', 'jt-page-head');
-    head.appendChild(el('h1', '', 'Useful Tweaks'));
+    var h1 = el('h1', '', 'Useful Tweaks');
+    h1.appendChild(el('span', 'jt-page-version', 'версия ' + SCRIPT_VERSION));
+    head.appendChild(h1);
+    var tools = el('div', 'jt-page-tools');
+    var status = el('span', 'jt-update-status');
+    status.setAttribute('role', 'status');
+    tools.appendChild(status);
+    var checkBtn = el('button', 'aui-button', 'Проверить обновления');
+    checkBtn.type = 'button';
+    tools.appendChild(checkBtn);
     var close = el('button', 'aui-button', 'Закрыть');
     close.type = 'button';
     close.addEventListener('click', closePage);
-    head.appendChild(close);
+    tools.appendChild(close);
+    head.appendChild(tools);
     var top = el('div', 'jt-page-top');
     top.appendChild(head);
     top.appendChild(el('p', 'jt-page-lead', 'Доработки Jira, Confluence и A/B-платформы. Изменения применяются сразу и сохраняются в этом браузере.'));
     var upd = updateBanner(true);
     if (upd) top.appendChild(upd);
     inner.appendChild(top);
-    // в настройках проверяем свежее — вдруг версия вышла после утренней проверки
-    updateCheck(true).then(function () {
-      if (!top.isConnected || top.querySelector('.jt-update')) return;
+    // показывает плашку «Доступна версия …», если её ещё нет
+    var showFresh = function () {
+      if (!top.isConnected || top.querySelector('.jt-update')) return !!top.querySelector('.jt-update');
       var fresh = updateBanner(true);
       if (fresh) top.appendChild(fresh);
+      return !!fresh;
+    };
+    checkBtn.addEventListener('click', function () {
+      checkBtn.disabled = true;
+      status.textContent = 'Проверяю…';
+      updateCheck(true).then(function (latest) {
+        checkBtn.disabled = false;
+        if (showFresh()) status.textContent = 'Есть новая версия ' + latest;
+        else if (latest) status.textContent = 'Установлена последняя версия';
+        else status.textContent = 'Не удалось проверить — подробности в журнале';
+      });
     });
+    // в настройках проверяем свежее — вдруг версия вышла после утренней проверки
+    updateCheck(true).then(showFresh);
 
     var section = null;
     var ordered = FEATURES.slice().sort(function (a, b) {
