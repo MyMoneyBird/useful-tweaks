@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Useful Tweaks
 // @namespace    kolesa-useful-tweaks
-// @version      1.7.1
+// @version      1.7.2
 // @updateURL    https://mymoneybird.github.io/useful-tweaks/useful-tweaks.meta.js
 // @downloadURL  https://mymoneybird.github.io/useful-tweaks/useful-tweaks.user.js
 // @description  Доработки Jira, Confluence, A/B-платформы и Firebase Crashlytics: пулл-реквесты в панели "GitHub Development", дашборд на всю ширину, кнопка «+ чеклист», столбец «Ключ» в списке экспериментов, кнопки «Создать тикет» и «Спросить ИИ» в Crashlytics. Каждая включается отдельно: шестерёнка (Administration) в Jira → Useful Tweaks
@@ -24,7 +24,7 @@
   // ---------- журнал ----------
   // ошибки и важные действия за 7 дней; у каждого сайта (Jira, Confluence, A/B) свой журнал в его localStorage
 
-  var SCRIPT_VERSION = '1.7.1';
+  var SCRIPT_VERSION = '1.7.2';
   var LOG_KEY = 'usefulTweaks.log';
   var LOG_TTL = 7 * 24 * 3600 * 1000;
   var LOG_MAX = 500;
@@ -783,6 +783,13 @@
     '.jt-page-head h1 { margin: 0; font-size: 24px; font-weight: 500; }',
     '.jt-page-lead { margin: 0 0 20px; color: #6b778c; }',
     '.jt-page-top .jt-page-lead { margin: 0; }',
+    '.jt-update { box-sizing: border-box; display: flex; align-items: center; gap: 12px; margin: 10px 0 0; padding: 8px 12px; ' +
+    'background: #deebff; border: 1px solid #b3d4ff; border-radius: 3px; color: #172b4d; font-size: 14px; line-height: 1.4; }',
+    '#jt-update-note { margin: 8px 0; }',
+    '.jt-update-float { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 10000; width: 560px; max-width: calc(100% - 32px); ' +
+    'box-shadow: 0 4px 12px rgba(9,30,66,.2); }',
+    '.jt-update-text { flex: 1 1 auto; min-width: 0; }',
+    '.jt-update .jt-update-btn, .jt-update .jt-update-later { flex: none; }',
     '.jt-feature { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 12px; padding: 16px; background: #fff; border: 1px solid #dfe1e6; border-radius: 3px; cursor: pointer; }',
     '.jt-feature input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; cursor: pointer; }',
     '.jt-feature-title { display: block; font-size: 16px; font-weight: 600; margin-bottom: 4px; }',
@@ -2342,7 +2349,15 @@
     var top = el('div', 'jt-page-top');
     top.appendChild(head);
     top.appendChild(el('p', 'jt-page-lead', 'Доработки Jira, Confluence и A/B-платформы. Изменения применяются сразу и сохраняются в этом браузере.'));
+    var upd = updateBanner(true);
+    if (upd) top.appendChild(upd);
     inner.appendChild(top);
+    // в настройках проверяем свежее — вдруг версия вышла после утренней проверки
+    updateCheck(true).then(function () {
+      if (!top.isConnected || top.querySelector('.jt-update')) return;
+      var fresh = updateBanner(true);
+      if (fresh) top.appendChild(fresh);
+    });
 
     var section = null;
     var ordered = FEATURES.slice().sort(function (a, b) {
@@ -3422,6 +3437,98 @@
     var added = logMerge(e.data.entries);
     document.dispatchEvent(new CustomEvent('useful-tweaks-log-moder', { detail: added }));
   });
+
+  // ---------- уведомление о новой версии ----------
+  // раз в сутки смотрим версию на GitHub Pages (там же, откуда Tampermonkey берёт обновления)
+
+  var UPDATE_META_URL = 'https://mymoneybird.github.io/useful-tweaks/useful-tweaks.meta.js';
+  var UPDATE_INSTALL_URL = 'https://mymoneybird.github.io/useful-tweaks/useful-tweaks.user.js';
+  var UPDATE_KEY = 'usefulTweaks.update'; // { checked, latest, dismissed }
+  var UPDATE_EVERY = 24 * 3600 * 1000;
+
+  function versionNewer(a, b) { // a > b ?
+    var pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+      var x = pa[i] || 0, y = pb[i] || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+
+  function updateState() {
+    try { return JSON.parse(localStorage.getItem(UPDATE_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function updateSave(st) {
+    try { localStorage.setItem(UPDATE_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ }
+  }
+
+  // новая версия, если она есть; null — актуальная
+  function updateAvailable() {
+    var latest = updateState().latest;
+    return latest && versionNewer(latest, SCRIPT_VERSION) ? latest : null;
+  }
+
+  async function updateCheck(force) {
+    var st = updateState();
+    if (!force && st.checked && Date.now() - st.checked < UPDATE_EVERY) return st.latest || null;
+    try {
+      var res = await fetch(UPDATE_META_URL + '?t=' + Date.now(), { cache: 'no-store', credentials: 'omit' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var m = /@version\s+([0-9][0-9.]*)/.exec(await res.text());
+      if (!m) throw new Error('в файле нет @version');
+      st.latest = m[1];
+      st.checked = Date.now();
+      updateSave(st);
+      if (versionNewer(st.latest, SCRIPT_VERSION)) log('info', 'обновление', 'доступна версия ' + st.latest + ' (сейчас ' + SCRIPT_VERSION + ')');
+    } catch (e) {
+      st.checked = Date.now(); // не долбим сайт при ошибке — попробуем завтра
+      updateSave(st);
+      log('warn', 'обновление', 'не удалось проверить новую версию', e);
+    }
+    return st.latest || null;
+  }
+
+  // плашка «Доступна версия …»: в шапке страницы настроек — всегда, на страницах Jira — один раз на версию
+  function updateBanner(inSettings) {
+    var latest = updateAvailable();
+    if (!latest) return null;
+    var bar = el('div', 'jt-update');
+    bar.appendChild(el('span', 'jt-update-text', 'Доступна новая версия Useful Tweaks ' + latest + ' (у вас ' + SCRIPT_VERSION + ').'));
+    var a = el('a', 'aui-button aui-button-primary jt-update-btn', 'Обновить');
+    a.href = UPDATE_INSTALL_URL;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.title = 'Откроется установка в менеджере скриптов';
+    a.addEventListener('click', function () { log('info', 'обновление', 'открыта установка версии ' + latest); });
+    bar.appendChild(a);
+    if (!inSettings) {
+      var later = el('button', 'aui-button aui-button-link jt-update-later', 'Позже');
+      later.type = 'button';
+      later.addEventListener('click', function () {
+        var st = updateState();
+        st.dismissed = latest; // до следующей версии не показываем
+        updateSave(st);
+        bar.remove();
+      });
+      bar.appendChild(later);
+    }
+    return bar;
+  }
+
+  function updateNotify() {
+    var latest = updateAvailable();
+    if (!latest || updateState().dismissed === latest || document.getElementById('jt-update-note')) return;
+    var bar = updateBanner(false);
+    bar.id = 'jt-update-note';
+    // под заголовком страницы, как остальные сообщения; если заголовка нет — сверху по центру
+    var title = document.getElementById('summary-val');
+    var anchor = title && (title.closest('.aui-page-header') || title);
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+    else { bar.classList.add('jt-update-float'); document.body.appendChild(bar); }
+  }
+
+  updateCheck(false).then(updateNotify, function () { /* ignore */ });
 
   guard('Crashlytics', crashJiraMain); // если тикеты из Crashlytics когда-нибудь пойдут в основную Jira
   guard('Jira', scan);
