@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Useful Tweaks
 // @namespace    kolesa-useful-tweaks
-// @version      1.7.4
+// @version      1.7.5
 // @updateURL    https://mymoneybird.github.io/useful-tweaks/useful-tweaks.meta.js
 // @downloadURL  https://mymoneybird.github.io/useful-tweaks/useful-tweaks.user.js
 // @description  Доработки Jira, Confluence, A/B-платформы и Firebase Crashlytics: пулл-реквесты в панели "GitHub Development", дашборд на всю ширину, кнопка «+ чеклист», столбец «Ключ» в списке экспериментов, кнопки «Создать тикет» и «Спросить ИИ» в Crashlytics. Каждая включается отдельно: шестерёнка (Administration) в Jira → Useful Tweaks
@@ -24,7 +24,7 @@
   // ---------- журнал ----------
   // ошибки и важные действия за 7 дней; у каждого сайта (Jira, Confluence, A/B) свой журнал в его localStorage
 
-  var SCRIPT_VERSION = '1.7.4';
+  var SCRIPT_VERSION = '1.7.5';
   var LOG_KEY = 'usefulTweaks.log';
   var LOG_TTL = 7 * 24 * 3600 * 1000;
   var LOG_MAX = 500;
@@ -3315,6 +3315,19 @@
     let active = 0;
 
     const isListPage = () => /\/experiments\/?$/.test(location.pathname);
+    const EXP_LINK = /\/experiments\/[^/?#]+/;
+    const rowHref = (row) => {
+      if (row.tagName === 'A' && EXP_LINK.test(row.href)) return row.href;
+      const a = row.querySelector('a[href*="/experiments/"]');
+      return a && EXP_LINK.test(a.href) ? a.href : '';
+    };
+    // поле «Ключ ремоут конфига»: по aria-label, а если его нет — по тексту <dt>
+    const findKeyDd = (doc) => {
+      let dt = doc.querySelector(`dt[aria-label="${DT_LABEL}"]`);
+      if (!dt) dt = [...doc.querySelectorAll('dt')].find((d) => d.textContent.trim() === DT_LABEL);
+      if (!dt) return null;
+      return dt.parentElement.querySelector('dd') || (dt.nextElementSibling && dt.nextElementSibling.tagName === 'DD' ? dt.nextElementSibling : null);
+    };
 
     const getKey = (url) => new Promise((resolve) => {
       const iframe = document.createElement('iframe');
@@ -3332,8 +3345,7 @@
       const timer = setInterval(() => {
         try {
           const doc = iframe.contentDocument;
-          const dt = doc && doc.querySelector(`dt[aria-label="${DT_LABEL}"]`);
-          const dd = dt && dt.parentElement.querySelector('dd');
+          const dd = doc && findKeyDd(doc);
           if (dd && dd.textContent.trim()) return finish(dd.textContent.trim());
         } catch (e) {
           log('error', 'A/B', url + ': нет доступа к странице эксперимента', e);
@@ -3390,7 +3402,8 @@
       const headCell = table && table.querySelector('[role="columnheader"]');
       if (!headCell) return;
       const headerRow = headCell.parentElement;
-      const rows = [...table.querySelectorAll('a[role="row"][href*="/experiments/"]')];
+      // строка — либо сама ссылка <a role="row">, либо <div role="row"> со ссылкой на эксперимент внутри
+      const rows = [...table.querySelectorAll('[role="row"]')].filter((r) => rowHref(r));
       if (!rows.length) return;
 
       widenTable(table);
@@ -3439,7 +3452,7 @@
           row.insertBefore(c, after.nextSibling);
         }
         if (row.style.gridTemplateColumns !== cols) row.style.gridTemplateColumns = cols;
-        const href = row.href;
+        const href = rowHref(row);
         // у экспериментов из этих слоёв ключа нет — сразу прочерк, страницу не открываем
         const layer = row.querySelectorAll('[role="cell"]')[INSERT_AFTER - 1].textContent.trim().toLowerCase();
         if (SKIP_LAYERS.has(layer)) cache.set(href, '—');
